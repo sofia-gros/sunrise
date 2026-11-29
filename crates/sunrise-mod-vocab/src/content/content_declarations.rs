@@ -682,6 +682,17 @@ impl CreativeTabEntry {
         self.searchable = searchable;
         self
     }
+    /// Match this entry in the search tab by these extra lines, besides its name.
+    pub fn with_search_lines(mut self, search_lines: Vec<String>) -> Self {
+        self.search_lines = search_lines;
+        self
+    }
+    /// Match this entry in the search tab by these extra item tags, as
+    /// `namespace:path` without the leading `#`.
+    pub fn with_search_tags(mut self, search_tags: Vec<String>) -> Self {
+        self.search_tags = search_tags;
+        self
+    }
 }
 
 /// An unvalidated draft; `Content::declare` validates it at load.
