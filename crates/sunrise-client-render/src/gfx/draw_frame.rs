@@ -1623,7 +1623,7 @@ impl Renderer {
         let cloud_quads = if let Some(input) = native_input {
             let (rebuilt, uniform) =
                 crate::spans::time("clouds", || self.cloud_mesh.prepare(input));
-            let vertices = self.cloud_mesh.vertices.len() as u64;
+            let vertices = self.cloud_mesh.vertex_count() as u64;
             if rebuilt && vertices > 0 {
                 if vertices > self.cloud_capacity {
                     self.cloud_capacity = vertices.next_power_of_two();
@@ -1641,14 +1641,24 @@ impl Renderer {
                     bytemuck::cast_slice(&self.cloud_mesh.vertices),
                 );
             }
+            // The GPU buffer holds them now: the draw reads the count, not the CPU copy.
+            self.cloud_mesh.release_vertices();
             self.uploads.buffer(
                 &mut encoder,
                 &self.cloud_uniform,
                 0,
                 bytemuck::bytes_of(&uniform),
             );
+            let cloud_frustum =
+                Frustum::from_planes(frustum(Mat4::from_cols_array_2d(&globals.view_proj)));
+            self.cloud_mesh.visible_ranges(
+                &cloud_frustum,
+                uniform.offset(),
+                &mut self.cloud_ranges,
+            );
             (vertices / 4) as u32
         } else {
+            self.cloud_ranges.clear();
             0
         };
         self.lightning.prepare(
@@ -3265,12 +3275,17 @@ impl Renderer {
                         );
                     };
                     let clouds = |pass: &mut wgpu::RenderPass<'_>, stage: oit::Stage| {
+                        if self.cloud_ranges.is_empty() {
+                            return;
+                        }
                         pass.set_pipeline(oit.clouds(stage));
                         pass.set_bind_group(0, &self.entity_group, &[]);
                         pass.set_bind_group(1, &self.cloud_group, &[]);
                         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
                         pass.set_vertex_buffer(0, self.cloud_buffer.slice(..));
-                        pass.draw_indexed(0..cloud_quads * 6, 0, 0..1);
+                        for range in &self.cloud_ranges {
+                            pass.draw_indexed(range.clone(), 0, 0..1);
+                        }
                     };
                     // "Features, World Border, Weather": what follows the opaque
                     // world in the classic pass, one stage at a time.
@@ -3486,7 +3501,7 @@ impl Renderer {
                     pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
                     pass.stage(self.own_timing.as_mut(), "OIT marks");
                     if cloud_quads > 0 && !pack_draws_clouds {
-                        self.mark_clouds(&mut pass, cloud_quads);
+                        self.mark_clouds(&mut pass, &self.cloud_ranges);
                     }
                     // HDR output's mark on what shines in the stages, as the classic
                     // pass marks it after drawing it: eyes, the dragon's eyes and rays,
@@ -3775,14 +3790,18 @@ impl Renderer {
                 core.draw(&mut pass, !input.fast, &self.indices);
                 pass.set_bind_group(0, &self.group, &[]);
             }
-            if core_clouds::classic_pass_draws(cloud_quads, pack_draws_clouds, oit_on) {
+            if core_clouds::classic_pass_draws(cloud_quads, pack_draws_clouds, oit_on)
+                && !self.cloud_ranges.is_empty()
+            {
                 pass.stage(self.own_timing.as_mut(), "clouds");
                 pass.set_pipeline(&self.cloud_pipeline);
                 pass.set_bind_group(0, &self.entity_group, &[]);
                 pass.set_bind_group(1, &self.cloud_group, &[]);
                 pass.set_vertex_buffer(0, self.cloud_buffer.slice(..));
-                pass.draw_indexed(0..cloud_quads * 6, 0, 0..1);
-                self.mark_clouds(&mut pass, cloud_quads);
+                for range in &self.cloud_ranges {
+                    pass.draw_indexed(range.clone(), 0, 0..1);
+                }
+                self.mark_clouds(&mut pass, &self.cloud_ranges);
             }
             // LevelRenderer.executeClassicTransparency: weather after translucent
             // terrain and clouds, so the water behind the rain is drawn first.

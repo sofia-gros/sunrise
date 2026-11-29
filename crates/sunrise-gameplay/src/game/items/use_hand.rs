@@ -716,9 +716,10 @@ impl crate::game::ServerGame<'_> {
                             return None;
                         };
                         self.common
+                            .entities
                             .mobs
                             .iter_mut()
-                            .find(|m| m.id == id)?
+                            .find(|m| m.core.id == id)?
                             .random
                             .next_float()
                     }
@@ -794,10 +795,11 @@ impl crate::game::ServerGame<'_> {
                             return None;
                         };
                         self.common
+                            .entities
                             .mobs
                             .iter()
-                            .find(|m| m.id == id)
-                            .map(|m| m.position)?
+                            .find(|m| m.core.id == id)
+                            .map(|m| m.core.position)?
                     }
                     None => self.common.player.as_ref()?.position,
                 };
