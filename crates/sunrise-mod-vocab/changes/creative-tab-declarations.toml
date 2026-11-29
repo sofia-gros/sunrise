@@ -1,7 +1,8 @@
 ids = [
     "hook:creative_tabs",
     "method:Hooks::creative_tabs",
-    "type:CreativeTabsEvent.tabs",
+    "type:CreativeTabsEvent",
+    "type:CreativeTabsEvent.creative_tabs",
     "type:CreativeTab",
     "type:CreativeTab.id",
     "type:CreativeTab.title",
