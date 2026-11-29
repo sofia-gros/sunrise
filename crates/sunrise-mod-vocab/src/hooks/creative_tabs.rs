@@ -9,6 +9,7 @@ pub trait Hooks {
     /// components; an entry can also be shown to operator viewers only, stay out of the
     /// search tab, or add lines and tags the search tab matches it by.
     /// `register` returns a typed `DeclarationError` for invalid IDs or fields.
+    /// A declared tab whose ID clashes with a file-defined tab of the same package is refused.
     /// The game records the refusal and stops startup even if a returning listener ignores it.
     /// A panic discards this listener's declarations and diagnostics without rejecting startup.
     /// Bare tab IDs use the submitting mod ID; valid explicit names retain their namespace.
@@ -20,6 +21,7 @@ pub trait Hooks {
         contract = "collect",
         out = "creative_tabs",
         context = "registration",
+        neoforge = "RegisterEvent",
         version = 1
     )]
     fn creative_tabs(
