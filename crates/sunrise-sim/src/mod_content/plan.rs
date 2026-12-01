@@ -1778,9 +1778,13 @@ impl<'a> Plan<'a> {
             }
             for entry in &entries {
                 // Only an entry carrying lines or tags of its own gets a row:
-                // an empty row would replace the name-only row below for the
-                // same stack in the client's search map.
-                if entry.searchable
+                // a row with neither would add nothing beside the stack's own
+                // name row. An operator-only entry gets no row at all: the
+                // search metadata is one map every viewer reads, so its
+                // lines and tags would leak to non-operator searches of the
+                // same stack.
+                if !entry.operator_only
+                    && entry.searchable
                     && (!entry.search_lines.is_empty() || !entry.search_tags.is_empty())
                 {
                     tab_metadata.push(J::Obj(vec![
@@ -1815,8 +1819,9 @@ impl<'a> Plan<'a> {
                         ("ungrouped".into(), J::Bool(true)),
                     ])
                 }));
-                // After the name-only rows: the client's search map keeps the
-                // last row per stack, so an entry's own lines and tags win.
+                // After the name-only rows: the client merges a stack's
+                // rows, so an entry's own lines and tags stand beside the
+                // name row instead of replacing it.
                 metadata.extend(tab_metadata);
             }
         }

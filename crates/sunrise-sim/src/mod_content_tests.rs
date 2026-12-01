@@ -859,6 +859,8 @@ fn creative_tabs_emit_operator_rows_and_search_metadata() {
     with_lines.search_tags = vec!["minecraft:op".into()];
     let mut operator = entry("{count:1,id:\"minecraft:command_block\"}");
     operator.operator_only = true;
+    operator.search_lines = vec!["op only words".into()];
+    operator.search_tags = vec!["minecraft:secret".into()];
     let mut tab_only = entry("{count:1,id:\"minecraft:written_book\"}");
     tab_only.searchable = false;
     let tab = sunrise_mod_package::content::CreativeTab {
@@ -929,6 +931,14 @@ fn creative_tabs_emit_operator_rows_and_search_metadata() {
     );
     assert_eq!(metadata[0]["tags"], serde_json::json!(["minecraft:op"]));
     assert!(metadata[0].get("ungrouped").is_none());
+    // The operator entry's own lines and tags get no row: the metadata is
+    // one map every viewer reads, so they would leak into non-operator
+    // searches of the same stack.
+    assert!(
+        metadata
+            .iter()
+            .all(|row| row["stack"] != "{count:1,id:\"minecraft:command_block\"}")
+    );
 }
 
 /// A mod whose only content is a creative tab declared in code still gets a
