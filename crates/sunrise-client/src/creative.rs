@@ -72,6 +72,11 @@ struct SearchEntry {
     live_tooltip: bool,
     /// Item tags as (namespace, path), lower-cased.
     tags: Vec<(String, String)>,
+    /// Search tags a mod declared for the entry, as (namespace, path),
+    /// lower-cased. Kept apart from `tags`: those are the item's tag
+    /// memberships, which the world's live tag table replaces wholesale,
+    /// while a declared search tag is the entry's own and always stands.
+    search_tags: Vec<(String, String)>,
 }
 pub struct Creative {
     /// The tabs shown (`CreativeModeTabs.tabs()`), with the stacks the current
@@ -331,6 +336,7 @@ impl Creative {
                                 lines: Vec::new(),
                                 live_tooltip: false,
                                 tags: Vec::new(),
+                                search_tags: Vec::new(),
                             }
                         });
                     for line in strings("lines") {
@@ -341,6 +347,11 @@ impl Creative {
                     for tag in strings("tags").map(|tag| split_id(&tag)) {
                         if !entry.tags.contains(&tag) {
                             entry.tags.push(tag);
+                        }
+                    }
+                    for tag in strings("search_tags").map(|tag| split_id(&tag)) {
+                        if !entry.search_tags.contains(&tag) {
+                            entry.search_tags.push(tag);
                         }
                     }
                     if row["ungrouped"] == true
@@ -491,18 +502,18 @@ impl Creative {
                     || stack.data().is_some_and(|data| {
                         data.ominous_banner || data.other("minecraft:instrument").is_some()
                     });
-                // The world's live tags join the entry's declared tags;
-                // they never replace them, or a declared search tag would
-                // stop matching as soon as a world syncs its tag table.
-                if let Some(live) = self
-                    .item_tags
-                    .as_ref()
-                    .and_then(|tags| tags.get(stack.item.as_ref()))
-                {
-                    for tag in live {
-                        if !entry.tags.contains(tag) {
-                            entry.tags.push(tag.clone());
-                        }
+                // The world's live tag table is the current truth for the
+                // item's own tag memberships: installed, it replaces the
+                // catalog's snapshot wholesale (an item it omits has no
+                // memberships). The entry's declared search tags are not
+                // memberships, so they are unioned in afterwards and stand
+                // beside whichever memberships are current.
+                if let Some(tags) = &self.item_tags {
+                    entry.tags = tags.get(stack.item.as_ref()).cloned().unwrap_or_default();
+                }
+                for tag in &entry.search_tags {
+                    if !entry.tags.contains(tag) {
+                        entry.tags.push(tag.clone());
                     }
                 }
                 entry
@@ -1970,7 +1981,7 @@ mod tests {
             {"id": "minecraft:search", "type": "SEARCH", "row": "TOP", "column": 6, "title": "Search Items",
              "icon": stack("compass"), "build": [], "search_metadata": [
                  {"stack": stack("barrier"), "lines": ["Barrier"]},
-                 {"stack": stack("barrier"), "lines": ["block everything"], "tags": ["test:declared"]}
+                 {"stack": stack("barrier"), "lines": ["block everything"], "search_tags": ["test:declared"]}
              ]},
             {"id": "minecraft:inventory", "type": "INVENTORY", "row": "BOTTOM", "column": 6, "title": "Survival Inventory",
              "icon": stack("chest"), "build": []}
@@ -2054,9 +2065,7 @@ mod tests {
         ]));
         let headers = c.tab_headers();
         // The header carries the declared stack whole, components and all.
-        let parsed = crate::item_data::parse_stack(glinting)
-            .unwrap()
-            .unwrap();
+        let parsed = crate::item_data::parse_stack(glinting).unwrap().unwrap();
         assert_eq!(headers[0].icon, parsed);
         // A bare icon stays the bare stack.
         assert_eq!(headers[1].icon, ItemStack::new("minecraft:compass", 1));

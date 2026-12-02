@@ -929,7 +929,14 @@ fn creative_tabs_emit_operator_rows_and_search_metadata() {
         metadata[0]["lines"],
         serde_json::json!(["block everything"])
     );
-    assert_eq!(metadata[0]["tags"], serde_json::json!(["minecraft:op"]));
+    assert_eq!(
+        metadata[0]["search_tags"],
+        serde_json::json!(["minecraft:op"])
+    );
+    // Declared search tags travel under their own key: the catalog's
+    // `tags` rows are the item's tag memberships, which the client's
+    // live tag table replaces, while a declared tag must stand.
+    assert!(metadata[0].get("tags").is_none());
     assert!(metadata[0].get("ungrouped").is_none());
     // The operator entry's own lines and tags get no row: the metadata is
     // one map every viewer reads, so they would leak into non-operator

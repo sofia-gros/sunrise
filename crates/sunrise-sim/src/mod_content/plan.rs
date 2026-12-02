@@ -1794,7 +1794,7 @@ impl<'a> Plan<'a> {
                             J::Arr(entry.search_lines.iter().cloned().map(J::Str).collect()),
                         ),
                         (
-                            "tags".into(),
+                            "search_tags".into(),
                             J::Arr(entry.search_tags.iter().cloned().map(J::Str).collect()),
                         ),
                     ]));
